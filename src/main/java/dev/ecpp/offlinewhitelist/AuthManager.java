@@ -21,14 +21,15 @@ import java.util.concurrent.ConcurrentHashMap;
  * </ul>
  */
 public final class AuthManager {
-	/** 未验证状态最长停留时间（tick，60 秒）。 */
-	private static final int TIMEOUT_TICKS = 20 * 60;
+	/** 未验证状态最长停留时间（毫秒，60 秒）。 */
+	private static final long TIMEOUT_MILLIS = 60_000;
 	/** 连续失败多少次后踢出。 */
 	private static final int MAX_FAILS = 5;
 	/** 验证成功后的同 IP 会话时长（毫秒，10 分钟）。 */
 	private static final long SESSION_MILLIS = 10 * 60 * 1000;
 
-	private record Pending(int ticksLeft, int fails) {
+	/** 记录验证截止的绝对时间（毫秒时间戳），避免每 tick 改写条目。 */
+	private record Pending(long deadline, int fails) {
 	}
 
 	private record Session(String ip, long expiresAt) {
@@ -51,7 +52,7 @@ public final class AuthManager {
 			OfflineWhitelist.LOGGER.info("Offline player '{}' rejoined from same IP, session still valid, skipping password", name);
 			return;
 		}
-		pending.put(player.getUUID(), new Pending(TIMEOUT_TICKS, 0));
+		pending.put(player.getUUID(), new Pending(System.currentTimeMillis() + TIMEOUT_MILLIS, 0));
 		player.sendSystemMessage(Component.literal(
 			"此账号已开启离线白名单密码保护，请在 60 秒内执行 /login <密码> 完成验证，期间无法移动或聊天"));
 		OfflineWhitelist.LOGGER.info("Offline player '{}' joined, waiting for password verification from {}", name, ip);
@@ -70,19 +71,19 @@ public final class AuthManager {
 		if (pending.isEmpty()) {
 			return;
 		}
-		pending.entrySet().removeIf(e -> {
-			Pending p = e.getValue();
-			if (p.ticksLeft() <= 0) {
-				ServerPlayer player = server.getPlayerList().getPlayer(e.getKey());
-				if (player != null) {
-					player.connection.disconnect(Component.literal("离线登录验证超时，请重新连接并使用 /login <密码>"));
-					OfflineWhitelist.LOGGER.info("Kicked pending offline player '{}' (verification timeout)", player.getGameProfile().name());
-				}
-				return true;
+		// 只读迭代 + 按 key 移除：ConcurrentHashMap 的 entrySet 快照不支持 setValue
+		long now = System.currentTimeMillis();
+		for (Map.Entry<UUID, Pending> e : pending.entrySet()) {
+			if (e.getValue().deadline() > now) {
+				continue;
 			}
-			e.setValue(new Pending(p.ticksLeft() - 1, p.fails()));
-			return false;
-		});
+			ServerPlayer player = server.getPlayerList().getPlayer(e.getKey());
+			if (player != null) {
+				player.connection.disconnect(Component.literal("离线登录验证超时，请重新连接并使用 /login <密码>"));
+				OfflineWhitelist.LOGGER.info("Kicked pending offline player '{}' (verification timeout)", player.getGameProfile().name());
+			}
+			pending.remove(e.getKey());
+		}
 	}
 
 	/** /login 命令入口。返回值作为命令结果。 */
@@ -161,7 +162,7 @@ public final class AuthManager {
 			OfflineWhitelist.LOGGER.warn("Offline player '{}' failed password verification {} times, kicked", name, fails);
 			return 0;
 		}
-		pending.put(player.getUUID(), new Pending(p.ticksLeft(), fails));
+		pending.put(player.getUUID(), new Pending(p.deadline(), fails));
 		player.sendSystemMessage(Component.literal("密码错误，剩余尝试次数: " + (MAX_FAILS - fails)));
 		OfflineWhitelist.LOGGER.warn("Offline player '{}' entered a wrong password ({}/{})", name, fails, MAX_FAILS);
 		return 0;

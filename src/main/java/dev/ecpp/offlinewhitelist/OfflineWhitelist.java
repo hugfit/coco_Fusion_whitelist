@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.server.dedicated.DedicatedServer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -34,7 +35,16 @@ public class OfflineWhitelist implements ModInitializer {
 		store.load();
 
 		CommandRegistrationCallback.EVENT.register(OfflineWhitelistCommand::register);
-		ServerLifecycleEvents.SERVER_STARTING.register(server -> store.load());
+		ServerLifecycleEvents.SERVER_STARTING.register(server -> {
+			store.load();
+			// 26.4 起 white-list 默认为 true：不在原版 whitelist.json 里的玩家（含正版）会被
+			// 原版以 not_whitelisted 拒绝。本 mod 白名单玩家已绕过该检查，这里提醒管理员其余玩家。
+			if (server instanceof DedicatedServer dedicated && dedicated.getProperties().whiteList.get()) {
+				LOGGER.warn("Vanilla white-list=true (26.4 defaults it to true): players missing from vanilla");
+				LOGGER.warn("whitelist.json are rejected with 'not_whitelisted' - add premium players via /whitelist");
+				LOGGER.warn("add or set white-list=false. Players in THIS mod's whitelist bypass the vanilla check.");
+			}
+		});
 
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> AUTH.onJoin(handler));
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> AUTH.onLeave(handler.player));

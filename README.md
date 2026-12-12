@@ -87,9 +87,15 @@ Minecraft 26.x 中，在线模式下客户端也要参与 Mojang 会话验证：
   的名字加入本白名单；正版玩家正常走验证即可，无需加入本白名单。
 - 离线玩家没有 Mojang 签名数据，皮肤默认通过第三方皮肤 mod/离线皮肤方案解决，
   聊天签名相关功能（举报等）对这类玩家不可用，属正常现象。
-- 若同时开启了原版白名单（`white-list=true`），离线玩家的离线 UUID 不在原版白名单中，
-  会被原版白名单拦截。要么关闭原版白名单，要么接受其拦截。
-  原版白名单本身仍可正常用于管理正版玩家。
+- **原版白名单（注意，26.4 默认开启！）**：26.4 起 `server.properties` 的 `white-list`
+  默认为 `true`（旧版本默认 false）。这意味着**不在原版 `whitelist.json` 里的玩家
+  （包括正版玩家）都会被原版以 not_whitelisted 拒绝**——这正是"正版玩家也进不来"的
+  常见原因。处理方式二选一：
+  - 正版玩家较少：用 `/whitelist add <玩家>` 逐个加入原版白名单；
+  - 正版玩家较多：在 `server.properties` 里设 `white-list=false` 后重启。
+  本 mod 白名单中的玩家（密码保护的离线玩家）**自动绕过原版白名单检查**，
+  封禁/IP 封禁/满员等其他检查不受影响。服务器启动时若检测到 `white-list=true`
+  会在日志中给出提醒。
 - 封禁（ban）仍然有效：离线玩家同样受 `banned-players.json` 约束。
 - 离线 UUID 与同名的离线服数据互通（UUID 算法一致），从离线服迁移过来的
   玩家数据（世界/成就等按 UUID 存储）可直接沿用。
@@ -110,6 +116,21 @@ Minecraft 26.x 中，在线模式下客户端也要参与 Mojang 会话验证：
   （`@Inject(HEAD, cancellable=true)`），命中白名单时调用原版私有的
   `startOfflineClientVerification(UUIDUtil.createOfflineProfile(name))` 并取消原逻辑；
   通过 access widener（`official` 命名空间）开放该方法。
+- 原版白名单绕过：`@Redirect` `PlayerList#canPlayerLogin` 内的 `isWhiteListed` 调用，
+  本 mod 白名单玩家直接放行（登录阶段与配置阶段两处调用点同时覆盖）。
+- enforce-secure-profile 处理：online-mode=true 时该开关恒生效，离线玩家没有签名会话，
+  原版默认的 `Decoder.unsigned` 会在其首次聊天时踢出（MISSING_PROFILE_KEY）。
+  注入 `ServerGamePacketListenerImpl` 构造器尾部，为白名单玩家替换为接受未签名消息的
+  解码器；正版玩家不受影响。
+- 聊天会话更新跳过：正版客户端进服后会发送 `ServerboundChatSessionUpdatePacket`
+  （内含 Mojang 签名的档案公钥，签名覆盖正版 UUID）。离线验证玩家的服务端 UUID 与之
+  不符，签名校验必然失败并被踢出（"无效的玩家档案公钥签名"）。对白名单玩家在
+  `handleChatSessionUpdate` HEAD 取消处理；聊天随后走未签名通道。
+- 安全聊天标志修正：登录包 `ClientboundLoginPacket` 的 enforceSecureProfile 标志
+  （`PlayerList#placeNewPlayer` 内读取）决定客户端是否进入签名聊天模式。若为 true，
+  正版客户端会对每条聊天附带消息链确认（引用其正版签名链），与服务端的未签名广播
+  不匹配，`LastSeenMessagesValidator` 校验失败并以"聊天验证错误"踢人。对白名单玩家
+  将该标志置为 false（等同原版离线服行为），并同步放开未签名命令的签名强制检查。
 - 密码验证：注入 `ServerGamePacketListenerImpl` 的 `handleChat` / `handleChatCommand` /
   `handleSignedChatCommand` / `handleCustomCommandSuggestions` / `handleMovePlayer` /
   `handleInteract` / `handlePlayerAction` / `handleContainerClick` / `handleUseItemOn` /
