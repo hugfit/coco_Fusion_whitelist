@@ -28,6 +28,7 @@ public class OfflineWhitelist implements ModInitializer {
 
 	private static volatile WhitelistStore store;
 	private static final AuthManager AUTH = new AuthManager();
+	private static final SkinService SKINS = new SkinService();
 
 	@Override
 	public void onInitialize() {
@@ -70,5 +71,10 @@ public class OfflineWhitelist implements ModInitializer {
 
 	public static AuthManager auth() {
 		return AUTH;
+	}
+
+	/** 皮肤服务（按名字从 Mojang 拉取正版皮肤注入离线档案）。 */
+	public static SkinService skins() {
+		return SKINS;
 	}
 }

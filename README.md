@@ -85,8 +85,12 @@ Minecraft 26.x 中，在线模式下客户端也要参与 Mojang 会话验证：
 - 白名单按玩家名匹配，加入白名单后该名字将以 **离线身份（离线 UUID）** 进服，
   即使这台机器上有人用正版账号登录同一名字也会拿到离线 UUID。请只把"需要离线进入"
   的名字加入本白名单；正版玩家正常走验证即可，无需加入本白名单。
-- 离线玩家没有 Mojang 签名数据，皮肤默认通过第三方皮肤 mod/离线皮肤方案解决，
-  聊天签名相关功能（举报等）对这类玩家不可用，属正常现象。
+- 离线玩家的**皮肤还原**：本 mod 在登录握手阶段按名字向 Mojang 官方服务查询该玩家
+  的正版签名皮肤（textures 属性），注入到离线档案后随玩家信息包广播——其他客户端
+  看到的皮肤与正版一致（玩家本人使用的本地皮肤不受影响）。查询自带内存缓存
+  （成功 1 小时 / 名字不存在或失败 10 分钟），名字无对应正版账号或网络故障时
+  静默使用默认皮肤，不阻断登录。聊天签名相关功能（举报等）对离线玩家不可用，
+  属正常现象。
 - **原版白名单（注意，26.4 默认开启！）**：26.4 起 `server.properties` 的 `white-list`
   默认为 `true`（旧版本默认 false）。这意味着**不在原版 `whitelist.json` 里的玩家
   （包括正版玩家）都会被原版以 not_whitelisted 拒绝**——这正是"正版玩家也进不来"的
@@ -115,7 +119,9 @@ Minecraft 26.x 中，在线模式下客户端也要参与 Mojang 会话验证：
 - 登录放行：注入 `net.minecraft.server.network.ServerLoginPacketListenerImpl#handleHello`
   （`@Inject(HEAD, cancellable=true)`），命中白名单时调用原版私有的
   `startOfflineClientVerification(UUIDUtil.createOfflineProfile(name))` 并取消原逻辑；
-  通过 access widener（`official` 命名空间）开放该方法。
+  通过 access widener（`official` 命名空间）开放该方法。放行前由 `SkinService` 直连
+  Mojang 官方端点（api.mojang.com 名字→UUID、sessionserver.mojang.com 取签名档案）
+  为离线档案补充正版签名 textures 属性（皮肤还原，UUID 保持离线不变）。
 - 原版白名单绕过：`@Redirect` `PlayerList#canPlayerLogin` 内的 `isWhiteListed` 调用，
   本 mod 白名单玩家直接放行（登录阶段与配置阶段两处调用点同时覆盖）。
 - enforce-secure-profile 处理：online-mode=true 时该开关恒生效，离线玩家没有签名会话，

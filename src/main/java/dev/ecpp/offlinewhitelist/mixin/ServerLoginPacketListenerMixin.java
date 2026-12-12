@@ -61,7 +61,9 @@ public abstract class ServerLoginPacketListenerMixin {
 		OfflineWhitelist.LOGGER.info("Player '{}' is whitelisted for offline login (offline UUID: {}), skipping Mojang authentication",
 			name, WhitelistStore.offlineUuid(name));
 		this.requestedUsername = name;
-		this.startOfflineClientVerification(UUIDUtil.createOfflineProfile(name));
+		// 皮肤还原：按名字取该玩家的正版签名皮肤注入离线档案（UUID 不变）。
+		// 查询同步进行且自带缓存，与原版在线验证的阻塞行为一致；失败时原样返回。
+		this.startOfflineClientVerification(OfflineWhitelist.skins().enrich(UUIDUtil.createOfflineProfile(name)));
 		ci.cancel();
 	}
 }
