@@ -1,0 +1,28 @@
+{
+	"schemaVersion": 1,
+	"id": "offlinewhitelist",
+	"version": "${version}",
+	"name": "Offline Whitelist",
+	"description": "Server-side only: keeps online-mode enabled while letting individually whitelisted offline players join with offline UUIDs.",
+	"authors": [
+		"ec_pp"
+	],
+	"contact": {},
+	"license": "MIT",
+	"environment": "server",
+	"entrypoints": {
+		"main": [
+			"dev.ecpp.offlinewhitelist.OfflineWhitelist"
+		]
+	},
+	"mixins": [
+		"offlinewhitelist.mixins.json"
+	],
+	"accessWidener": "offlinewhitelist.accesswidener",
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

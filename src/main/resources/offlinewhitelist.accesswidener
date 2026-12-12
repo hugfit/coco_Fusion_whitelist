@@ -1,0 +1,4 @@
+accessWidener v2 official
+
+# Make the vanilla private offline-login entry callable from the mixin
+accessible method net/minecraft/server/network/ServerLoginPacketListenerImpl startOfflineClientVerification (Lcom/mojang/authlib/GameProfile;)V

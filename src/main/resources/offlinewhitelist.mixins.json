@@ -1,0 +1,16 @@
+{
+	"required": true,
+	"package": "dev.ecpp.offlinewhitelist.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"minVersion": "0.8.5",
+	"mixins": [
+		"ServerLoginPacketListenerMixin",
+		"ServerGamePacketListenerMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}
