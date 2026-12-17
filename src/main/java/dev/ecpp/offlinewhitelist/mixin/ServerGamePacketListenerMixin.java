@@ -13,7 +13,6 @@ import net.minecraft.network.protocol.game.ServerboundChatSessionUpdatePacket;
 import net.minecraft.network.protocol.game.ServerboundCommandSuggestionPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
@@ -128,12 +127,16 @@ public abstract class ServerGamePacketListenerMixin {
 		}
 	}
 
-	@Inject(method = "handleMovePlayer", at = @At("HEAD"), cancellable = true)
-	private void offlinewhitelist$blockMovement(ServerboundMovePlayerPacket packet, CallbackInfo ci) {
-		if (this.offlinewhitelist$isPending()) {
-			ci.cancel();
-		}
-	}
+	/**
+	 * 登录前<b>允许移动</b>：26.4 服务端每 tick 会把玩家吸附到
+	 * {@code firstGoodX/Y/Z} 锚点（反作弊回滚锚点，由 handleMovePlayer 持续刷新）。
+	 * 若拦截移动包，锚点冻结在重连时的位置——空中下线的玩家会被钉死在半空，
+	 * 客户端本地却在正常下落（视觉下坠），最终还被滞空检查踢出。
+	 * 放行移动后锚点跟随玩家，重力/落地与正常客户端完全一致
+	 * （下落时 {@code yDist < -0.03125}，滞空检查不会误触发）。
+	 * 移动本身不产生任何游戏进展，未验证玩家仍无法与世界交互（下方各注入点），
+	 * 也可被其他玩家正常交互（攻击等）。
+	 */
 
 	@Inject(method = "handleInteract", at = @At("HEAD"), cancellable = true)
 	private void offlinewhitelist$blockInteract(ServerboundInteractPacket packet, CallbackInfo ci) {
