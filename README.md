@@ -28,6 +28,13 @@ Minecraft 26.x 中，在线模式下客户端也要参与 Mojang 会话验证：
 
 本mod版本更新将至少与游戏本体更新速度同步，通常将于新版本发布的当天或次日发布新版本进行支持，期间不定期进行功能更新或修复更新。对pre版本的更新通常采用发布 Pre-release 的方式进行更新支持。
 
+## 版本 
+| 服务器版本 | fabric-api | 本mod版本 |
+|---|---|---|
+| 26.4 | 0.169.3+26.4 | [1.0.3](https://github.com/hugfit/coco_Fusion_whitelist/releases/download/v1.0.3/offlinewhitelist-1.0.3.jar) |
+| 26.4.1 | 0.170.0+26.4.1 | [1.0.3-mc26.4.1](https://github.com/hugfit/coco_Fusion_whitelist/releases/download/v1.0.3/offlinewhitelist-1.0.3-mc26.4.1.jar) |
+
+
 ## 使用
 
 重启后服务器会用指令管理白名单（需要 OP 权限等级 3，即管理员）：
